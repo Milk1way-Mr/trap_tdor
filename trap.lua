@@ -1,25 +1,38 @@
+-- ===== АВТОПЕРЕЗАПУСК ПОСЛЕ ТЕЛЕПОРТА =====
+local SCRIPT_URL = "https://raw.githubusercontent.com/Milk1way-Mr/trap_tdor/main/trap.lua"
+
 if not game:IsLoaded() then
 	game.Loaded:Wait()
 end
 
 local env = (getgenv and getgenv()) or _G
+if env.__TRAP_TDOR_BOOT then
+	return
+end
+env.__TRAP_TDOR_BOOT = true
+
+local qot = (syn and syn.queue_on_teleport)
+	or queue_on_teleport
+	or (fluxus and fluxus.queue_on_teleport)
+	or queueonteleport
+
+if qot then
+	local ok, err = pcall(function()
+		qot('loadstring(game:HttpGet("' .. SCRIPT_URL .. '", true))()')
+	end)
+	if not ok then
+		warn("Не удалось поставить очередь телепорта: " .. tostring(err))
+	end
+else
+	warn("Эксплойт не поддерживает queue_on_teleport")
+end
+-- ===== КОНЕЦ БЛОКА, ДАЛЬШЕ ОСНОВНОЙ КОД =====
 
 local rawScript = [==[
 repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-local VirtualInputManager = game:GetService("VirtualInputManager")
-
-local LocalPlayer = Players.LocalPlayer
-local g = (getgenv and getgenv()) or _G
-
-if g.__TrapScriptRunning then
-	return
-end
-g.__TrapScriptRunning = true
+if _G.TrapTdorRunning then return end
+_G.TrapTdorRunning = true
 
 local function getQueueFn()
 	return (syn and syn.queue_on_teleport)
@@ -32,7 +45,7 @@ local function setupNextTeleport()
 	local qOT = getQueueFn()
 	if qOT then
 		pcall(function()
-			local currentCode = (getgenv and getgenv().TrapScriptSource) or _G.TrapScriptSource
+			local currentCode = (getgenv and getgenv().TrapTdorSource) or _G.TrapTdorSource
 			if currentCode then
 				qOT(currentCode)
 			end
@@ -40,17 +53,22 @@ local function setupNextTeleport()
 	end
 end
 
-setupNextTeleport()
-
 task.spawn(function()
 	task.wait(1.5)
 	setupNextTeleport()
 end)
 
-LocalPlayer.OnTeleport:Connect(function()
-	g.__TrapScriptRunning = false
+game:GetService("Players").LocalPlayer.OnTeleport:Connect(function()
 	setupNextTeleport()
 end)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+
+local LocalPlayer = Players.LocalPlayer
 
 local PLACE_MENU = 8891436717
 local PLACE_GAME = 14724642280
@@ -176,9 +194,9 @@ end
 ]==]
 
 if getgenv then
-	getgenv().TrapScriptSource = rawScript
+	getgenv().TrapTdorSource = rawScript
 end
-_G.TrapScriptSource = rawScript
+_G.TrapTdorSource = rawScript
 
 local qOT = (syn and syn.queue_on_teleport)
 	or queue_on_teleport

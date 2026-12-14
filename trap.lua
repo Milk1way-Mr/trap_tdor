@@ -21,6 +21,8 @@ if env.__PLACE_LOOP_RUNNING then
 end
 env.__PLACE_LOOP_RUNNING = true
 
+local isTeleporting = false
+
 local function getQueueFn()
 	return (syn and syn.queue_on_teleport)
 		or queue_on_teleport
@@ -48,6 +50,7 @@ task.spawn(function()
 end)
 
 localPlayer.OnTeleport:Connect(function()
+	isTeleporting = true
 	env.__PLACE_LOOP_RUNNING = false
 	setupNextTeleport()
 end)
@@ -59,6 +62,7 @@ local MENU_START_DELAY = 7
 local GAME_START_DELAY = 3
 local STEP_DELAY = 0.25
 local JOIN_TO_MENU_DELAY = 1
+local LOOP_INTERVAL = 1
 
 local function unlockCursor()
 	pcall(function()
@@ -116,10 +120,19 @@ local function teleportToMenu(container)
 	menuTeleportEvent:FireServer()
 end
 
+local function hasOtherPlayer()
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= localPlayer then
+			return true
+		end
+	end
+	return false
+end
+
 if game.PlaceId == PLACE_MENU then
 	local clickConnection
 	clickConnection = RunService.Heartbeat:Connect(function()
-		if game.PlaceId ~= PLACE_MENU then
+		if game.PlaceId ~= PLACE_MENU or isTeleporting then
 			clickConnection:Disconnect()
 			return
 		end
@@ -127,6 +140,10 @@ if game.PlaceId == PLACE_MENU then
 	end)
 
 	task.delay(MENU_START_DELAY, function()
+		if isTeleporting or game.PlaceId ~= PLACE_MENU then
+			return
+		end
+
 		local container = getContainer()
 		local selectEvent = container:WaitForChild("mainMenu.select")
 		local teleportEvent = container:WaitForChild("mainMenu.teleport")
@@ -142,42 +159,21 @@ if game.PlaceId == PLACE_MENU then
 
 elseif game.PlaceId == PLACE_GAME then
 	task.delay(GAME_START_DELAY, function()
-		if game.PlaceId ~= PLACE_GAME then
-			return
-		end
-
 		local container = getContainer()
-		local triggered = false
 
-		-- 1. После 3 секунд отправляем player.input.action
-		fireMenuInputAction(container)
+		while not isTeleporting and game.PlaceId == PLACE_GAME do
+			fireMenuInputAction(container)
 
-		-- 2. Обработчик появления другого игрока
-		local function handleOtherPlayer(player)
-			if triggered or not player or player == localPlayer then
-				return
+			if hasOtherPlayer() then
+				task.wait(JOIN_TO_MENU_DELAY)
+				if isTeleporting or game.PlaceId ~= PLACE_GAME then
+					break
+				end
+				teleportToMenu(container)
 			end
-			triggered = true
 
-			-- 3. Задержка 1 секунда и выход в меню
-			task.wait(JOIN_TO_MENU_DELAY)
-			teleportToMenu(container)
+			task.wait(LOOP_INTERVAL)
 		end
-
-		-- Проверяем, есть ли кто-то уже на сервере
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= localPlayer then
-				task.spawn(handleOtherPlayer, plr)
-				break
-			end
-		end
-
-		-- Ждём входа нового игрока, если сервер пока пустой
-		Players.PlayerAdded:Connect(function(plr)
-			if plr ~= localPlayer then
-				handleOtherPlayer(plr)
-			end
-		end)
 	end)
 end
 ]==]

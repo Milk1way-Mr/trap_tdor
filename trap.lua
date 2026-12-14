@@ -1,27 +1,19 @@
 local rawScript = [==[
+repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 
-if not game:IsLoaded() then
-	game.Loaded:Wait()
-end
-
-local localPlayer = Players.LocalPlayer
-while not localPlayer do
-	Players:GetPropertyChangedSignal("LocalPlayer"):Wait()
-	localPlayer = Players.LocalPlayer
-end
+local LocalPlayer = Players.LocalPlayer
 
 local env = (getgenv and getgenv()) or _G
 if env.__PLACE_LOOP_RUNNING then
 	return
 end
 env.__PLACE_LOOP_RUNNING = true
-
-local isTeleporting = false
 
 local function getQueueFn()
 	return (syn and syn.queue_on_teleport)
@@ -34,7 +26,7 @@ local function setupNextTeleport()
 	local qOT = getQueueFn()
 	if qOT then
 		pcall(function()
-			local currentCode = env.__PLACE_LOOP_SOURCE
+			local currentCode = (getgenv and getgenv().PlaceLoopSource) or _G.PlaceLoopSource
 			if currentCode then
 				qOT(currentCode)
 			end
@@ -49,9 +41,7 @@ task.spawn(function()
 	setupNextTeleport()
 end)
 
-localPlayer.OnTeleport:Connect(function()
-	isTeleporting = true
-	env.__PLACE_LOOP_RUNNING = false
+LocalPlayer.OnTeleport:Connect(function()
 	setupNextTeleport()
 end)
 
@@ -75,7 +65,7 @@ end
 unlockCursor()
 RunService.RenderStepped:Connect(unlockCursor)
 
-localPlayer.CharacterAdded:Connect(function()
+LocalPlayer.CharacterAdded:Connect(function()
 	task.wait(0.1)
 	unlockCursor()
 end)
@@ -122,7 +112,7 @@ end
 
 local function hasOtherPlayer()
 	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= localPlayer then
+		if plr ~= LocalPlayer then
 			return true
 		end
 	end
@@ -132,7 +122,7 @@ end
 if game.PlaceId == PLACE_MENU then
 	local clickConnection
 	clickConnection = RunService.Heartbeat:Connect(function()
-		if game.PlaceId ~= PLACE_MENU or isTeleporting then
+		if game.PlaceId ~= PLACE_MENU then
 			clickConnection:Disconnect()
 			return
 		end
@@ -140,7 +130,7 @@ if game.PlaceId == PLACE_MENU then
 	end)
 
 	task.delay(MENU_START_DELAY, function()
-		if isTeleporting or game.PlaceId ~= PLACE_MENU then
+		if game.PlaceId ~= PLACE_MENU then
 			return
 		end
 
@@ -161,12 +151,12 @@ elseif game.PlaceId == PLACE_GAME then
 	task.delay(GAME_START_DELAY, function()
 		local container = getContainer()
 
-		while not isTeleporting and game.PlaceId == PLACE_GAME do
+		while game.PlaceId == PLACE_GAME do
 			fireMenuInputAction(container)
 
 			if hasOtherPlayer() then
 				task.wait(JOIN_TO_MENU_DELAY)
-				if isTeleporting or game.PlaceId ~= PLACE_GAME then
+				if game.PlaceId ~= PLACE_GAME then
 					break
 				end
 				teleportToMenu(container)
@@ -178,8 +168,10 @@ elseif game.PlaceId == PLACE_GAME then
 end
 ]==]
 
-local env = (getgenv and getgenv()) or _G
-env.__PLACE_LOOP_SOURCE = rawScript
+if getgenv then
+	getgenv().PlaceLoopSource = rawScript
+end
+_G.PlaceLoopSource = rawScript
 
 local qOT = (syn and syn.queue_on_teleport)
 	or queue_on_teleport

@@ -135,15 +135,6 @@ local function teleportToMenu(container)
 	menuTeleportEvent:FireServer()
 end
 
-local function hasOtherPlayer()
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= LocalPlayer then
-			return true
-		end
-	end
-	return false
-end
-
 if game.PlaceId == PLACE_MENU then
 	local clickConnection
 	clickConnection = RunService.Heartbeat:Connect(function()
@@ -173,17 +164,64 @@ if game.PlaceId == PLACE_MENU then
 	end)
 
 elseif game.PlaceId == PLACE_GAME then
+	local detectedNames = {}
+	local seenSet = {}
+
+	local function recordPlayer(plr)
+		if not plr or plr == LocalPlayer then
+			return
+		end
+		if not seenSet[plr.Name] then
+			seenSet[plr.Name] = true
+			table.insert(detectedNames, plr.Name)
+		end
+	end
+
+	-- Фиксируем тех, кто уже на сервере, и тех, кто заходит во время сессии
+	for _, plr in ipairs(Players:GetPlayers()) do
+		recordPlayer(plr)
+	end
+
+	Players.PlayerAdded:Connect(function(plr)
+		recordPlayer(plr)
+	end)
+
+	local function getCurrentAndDetectedNames()
+		local list = {}
+		local added = {}
+
+		for _, name in ipairs(detectedNames) do
+			if not added[name] then
+				added[name] = true
+				table.insert(list, name)
+			end
+		end
+
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and not added[plr.Name] then
+				added[name] = true
+				table.insert(list, plr.Name)
+			end
+		end
+
+		return list
+	end
+
 	task.delay(GAME_START_DELAY, function()
 		local container = getContainer()
 
 		while game.PlaceId == PLACE_GAME do
 			fireMenuInputAction(container)
 
-			if hasOtherPlayer() then
+			local names = getCurrentAndDetectedNames()
+			if #names > 0 then
 				task.wait(JOIN_TO_MENU_DELAY)
 				if game.PlaceId ~= PLACE_GAME then
 					break
 				end
+
+				local freshNames = getCurrentAndDetectedNames()
+				print("[TrapTdor] Игроки перед выходом в меню: " .. table.concat(freshNames, ", "))
 				teleportToMenu(container)
 			end
 

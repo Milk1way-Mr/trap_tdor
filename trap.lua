@@ -56,6 +56,7 @@ local PLACE_MENU = 8891436717
 local PLACE_GAME = 14724642280
 
 local MENU_START_DELAY = 7
+local GAME_START_DELAY = 3
 local STEP_DELAY = 0.25
 local JOIN_TO_MENU_DELAY = 1
 
@@ -140,37 +141,43 @@ if game.PlaceId == PLACE_MENU then
 	end)
 
 elseif game.PlaceId == PLACE_GAME then
-	local container = getContainer()
-	local triggered = false
-
-	-- 1. Всегда первым делом отправляем player.input.action
-	fireMenuInputAction(container)
-
-	-- 2. Обработчик появления другого игрока
-	local function handleOtherPlayer(player)
-		if triggered or not player or player == localPlayer then
+	task.delay(GAME_START_DELAY, function()
+		if game.PlaceId ~= PLACE_GAME then
 			return
 		end
-		triggered = true
 
-		-- 3. Задержка 1 секунда и выход в меню
-		task.wait(JOIN_TO_MENU_DELAY)
-		teleportToMenu(container)
-	end
+		local container = getContainer()
+		local triggered = false
 
-	-- Проверяем, есть ли кто-то уже на сервере
-	for _, plr in ipairs(Players:GetPlayers()) do
-		if plr ~= localPlayer then
-			task.spawn(handleOtherPlayer, plr)
-			break
+		-- 1. После 3 секунд отправляем player.input.action
+		fireMenuInputAction(container)
+
+		-- 2. Обработчик появления другого игрока
+		local function handleOtherPlayer(player)
+			if triggered or not player or player == localPlayer then
+				return
+			end
+			triggered = true
+
+			-- 3. Задержка 1 секунда и выход в меню
+			task.wait(JOIN_TO_MENU_DELAY)
+			teleportToMenu(container)
 		end
-	end
 
-	-- Ждём входа нового игрока, если сервер пока пустой
-	Players.PlayerAdded:Connect(function(plr)
-		if plr ~= localPlayer then
-			handleOtherPlayer(plr)
+		-- Проверяем, есть ли кто-то уже на сервере
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= localPlayer then
+				task.spawn(handleOtherPlayer, plr)
+				break
+			end
 		end
+
+		-- Ждём входа нового игрока, если сервер пока пустой
+		Players.PlayerAdded:Connect(function(plr)
+			if plr ~= localPlayer then
+				handleOtherPlayer(plr)
+			end
+		end)
 	end)
 end
 ]==]

@@ -1,3 +1,9 @@
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
+local env = (getgenv and getgenv()) or _G
+
 local rawScript = [==[
 repeat task.wait() until game:IsLoaded() and game:GetService("Players").LocalPlayer
 
@@ -8,12 +14,12 @@ local UserInputService = game:GetService("UserInputService")
 local VirtualInputManager = game:GetService("VirtualInputManager")
 
 local LocalPlayer = Players.LocalPlayer
+local g = (getgenv and getgenv()) or _G
 
-local env = (getgenv and getgenv()) or _G
-if env.__PLACE_LOOP_RUNNING then
+if g.__TrapScriptRunning then
 	return
 end
-env.__PLACE_LOOP_RUNNING = true
+g.__TrapScriptRunning = true
 
 local function getQueueFn()
 	return (syn and syn.queue_on_teleport)
@@ -26,7 +32,7 @@ local function setupNextTeleport()
 	local qOT = getQueueFn()
 	if qOT then
 		pcall(function()
-			local currentCode = (getgenv and getgenv().PlaceLoopSource) or _G.PlaceLoopSource
+			local currentCode = (getgenv and getgenv().TrapScriptSource) or _G.TrapScriptSource
 			if currentCode then
 				qOT(currentCode)
 			end
@@ -42,6 +48,7 @@ task.spawn(function()
 end)
 
 LocalPlayer.OnTeleport:Connect(function()
+	g.__TrapScriptRunning = false
 	setupNextTeleport()
 end)
 
@@ -169,9 +176,9 @@ end
 ]==]
 
 if getgenv then
-	getgenv().PlaceLoopSource = rawScript
+	getgenv().TrapScriptSource = rawScript
 end
-_G.PlaceLoopSource = rawScript
+_G.TrapScriptSource = rawScript
 
 local qOT = (syn and syn.queue_on_teleport)
 	or queue_on_teleport
